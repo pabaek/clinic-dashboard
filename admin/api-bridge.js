@@ -8,7 +8,7 @@
   const APP_PREFIX = 'clinic-dashboard-admin:';
   const CLIENT_ID = '902136624346-dhppvosjoigdor3oambsim5sm97e0e59.apps.googleusercontent.com';
   const API_VER = '3.0.0';
-  const CUR_VER = 'v4.1.0';
+  const CUR_VER = 'v4.1.1';
   const cmpVer = (a, b) => {
     const pa = String(a || '').replace(/^v/i, '').split('.').map(Number);
     const pb = String(b || '').replace(/^v/i, '').split('.').map(Number);
@@ -21,6 +21,26 @@
   let SESSION_USER = null;
   let DEMO_MODE = false;
   let REAUTH_PROMISE = null;
+  // 메모리 읽기 캐시 (45초 TTL · 세대/URL/계정 고정 · 만료 세션 차단 · 쓰기/로그아웃/force:true 시 즉시 비움)
+  const READ_CACHE_ACTIONS = { getAdminData: 45000, getHr: 45000, getFin: 45000, getCostData: 45000, getMarket: 45000 };
+  const MEM_CACHE = new Map();
+  let CACHE_GEN = 0;
+  function clearMemCache() { CACHE_GEN++; MEM_CACHE.clear(); }
+  function resetAppGlobals() {
+    clearMemCache();
+    try { if (typeof LAST !== 'undefined') LAST = null; } catch (e) {}
+    try { if (typeof H !== 'undefined') H = null; } catch (e) {}
+    try { if (typeof F !== 'undefined') F = null; } catch (e) {}
+    try { if (typeof C !== 'undefined') C = null; } catch (e) {}
+    try { if (typeof M !== 'undefined') M = null; } catch (e) {}
+  }
+  function memCacheKey(url, email, action, payload) {
+    let norm = '';
+    if (action === 'getHr' || action === 'getFin') norm = String(typeof payload === 'string' ? payload : ((payload && payload.ym) || ''));
+    else if (payload && typeof payload === 'object') { const c = Object.assign({}, payload); delete c.force; norm = Object.keys(c).length ? JSON.stringify(c) : ''; }
+    else if (payload != null) norm = String(payload);
+    return url + '|' + email + '|' + action + '|' + norm;
+  }
 
   const escHtml = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const lsGet = k => { try { return localStorage.getItem(APP_PREFIX + k) || ''; } catch (e) { return ''; } };
@@ -142,7 +162,7 @@
         + '<button id="v3BtnLogout">로그아웃</button>';
       document.getElementById('v3BtnSwitch').onclick = () => openAuthModal({ mode: 'connect', cancellable: true }).catch(() => {});
       document.getElementById('v3BtnLogout').onclick = () => {
-        SESSION_TOKEN = ''; SESSION_USER = null; renderTopBar();
+        SESSION_TOKEN = ''; SESSION_USER = null; resetAppGlobals(); renderTopBar();
         openAuthModal({ mode: 'login', cancellable: true }).catch(() => {});
       };
     } else {
@@ -187,11 +207,12 @@
           SESSION_TOKEN = '';
           SESSION_USER = null;
           DEMO_MODE = false;
+          resetAppGlobals();
           renderTopBar();
           drawLogin();
         };
         document.getElementById('v3UseDemo').onclick = () => {
-          DEMO_MODE = true; SESSION_TOKEN = ''; SESSION_USER = null;
+          DEMO_MODE = true; SESSION_TOKEN = ''; SESSION_USER = null; resetAppGlobals();
           bg.style.display = 'none'; renderTopBar();
           resolve({ demo: true });
           if (typeof load === 'function') load();
@@ -229,9 +250,8 @@
           document.getElementById('v3Close2').onclick = () => { bg.style.display = 'none'; renderTopBar(); reject(new Error('로그인이 취소됐어요.')); };
         }
         try {
-          await loadGisScript();
           const curUrl = getApiUrl();
-          const chRes = await postApi('authChallenge', {});
+          const [, chRes] = await Promise.all([loadGisScript(), postApi('authChallenge', {})]);
           if (!chRes.ok || !chRes.data || !chRes.data.challenge) {
             throw new Error(chRes.error || '로그인 챌린지를 받지 못했어요.');
           }
@@ -293,10 +313,24 @@
         throw new Error('병원 주소가 바뀌어 이전 요청을 중단했어요. 화면을 확인한 뒤 다시 실행해 주세요.');
       }
     }
+    const forceBypass = !!(payload && typeof payload === 'object' && payload.force);
+    const cacheTtl = READ_CACHE_ACTIONS[action] || 0;
+    const isSessionValid = !!(SESSION_TOKEN && SESSION_USER && Number(SESSION_USER.exp || 0) > Date.now() + 5000);
+    if (forceBypass) clearMemCache();
+    // 요청 시작 시점의 URL·계정·토큰·세대·캐시키를 고정 (지연 응답의 교차 병원/계정 오염 차단)
+    const reqUrl = getApiUrl();
+    const reqEmail = SESSION_USER ? SESSION_USER.email : '';
+    const reqToken = SESSION_TOKEN;
+    const reqGen = CACHE_GEN;
+    const reqCacheKey = cacheTtl ? memCacheKey(reqUrl, reqEmail, action, payload) : '';
+    if (cacheTtl && !forceBypass && isSessionValid) {
+      const hit = MEM_CACHE.get(reqCacheKey);
+      if (hit && Date.now() - hit.at < cacheTtl) return JSON.parse(JSON.stringify(hit.data));
+    }
     const reqId = makeReqId();
     let res = await postApi(action, payload, { requestId: reqId });
     if (!res.ok && res.code === 'SESSION_EXPIRED') {
-      SESSION_TOKEN = '';
+      SESSION_TOKEN = ''; clearMemCache();
       renderTopBar();
       const r = await openAuthModal({ mode: 'login', reauth: true, cancellable: true });
       if (r && r.demo) return invokeServer(action, payload);
@@ -310,6 +344,17 @@
     if (!res.ok) {
       renderTopBar();
       throw new Error(res.error || '요청을 처리하지 못했어요 (' + (res.code || 'ERROR') + ')');
+    }
+    // 응답 도착 시점 컨텍스트 검증: 병원/계정/모드가 바뀌었으면 폐기
+    if (DEMO_MODE || getApiUrl() !== reqUrl || (SESSION_USER ? SESSION_USER.email : '') !== reqEmail) {
+      throw new Error('계정 또는 병원 연결이 바뀌어 이전 응답을 반영하지 않았어요.');
+    }
+    if (cacheTtl) {
+      if (CACHE_GEN === reqGen && SESSION_TOKEN === reqToken && Number((SESSION_USER && SESSION_USER.exp) || 0) > Date.now() + 5000) {
+        MEM_CACHE.set(reqCacheKey, { at: Date.now(), data: res.data });
+      }
+    } else if (action !== 'getAppVersion' && action !== 'getClinicSettings' && action !== 'getAdminAccessList' && action !== 'getStaffDevices' && action !== 'auditDriveSharing') {
+      clearMemCache();
     }
     return res.data;
   }
@@ -357,5 +402,5 @@
     }).catch(() => {});
   });
 
-  window.__V3_ADMIN__ = { openAuthModal, renderTopBar, getApiUrl, isDemo: () => DEMO_MODE };
+  window.__V3_ADMIN__ = { openAuthModal, renderTopBar, getApiUrl, clearCache: clearMemCache, isDemo: () => DEMO_MODE };
 })();

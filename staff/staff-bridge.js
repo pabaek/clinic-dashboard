@@ -6,7 +6,7 @@
 (function () {
   const APP_PREFIX = 'clinic-dashboard-staff:';
   const API_VER = '3.0.0';
-  const CUR_VER = 'v4.1.0';
+  const CUR_VER = 'v4.1.1';
   const cmpVer = (a, b) => {
     const pa = String(a || '').replace(/^v/i, '').split('.').map(Number);
     const pb = String(b || '').replace(/^v/i, '').split('.').map(Number);

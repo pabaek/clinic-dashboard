@@ -1,5 +1,5 @@
 const CACHE_PREFIX = 'clinic-dashboard-admin:';
-const CACHE_NAME = CACHE_PREFIX + 'v3.0.2';
+const CACHE_NAME = CACHE_PREFIX + 'v3.1.0';
 const SHELL = [
   '/clinic-dashboard/admin/',
   '/clinic-dashboard/admin/index.html',

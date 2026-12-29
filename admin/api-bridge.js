@@ -8,7 +8,7 @@
   const APP_PREFIX = 'clinic-dashboard-admin:';
   const CLIENT_ID = '902136624346-dhppvosjoigdor3oambsim5sm97e0e59.apps.googleusercontent.com';
   const API_VER = '3.0.0';
-  const CUR_VER = 'v3.0.2';
+  const CUR_VER = 'v3.1.0';
   const cmpVer = (a, b) => {
     const pa = String(a || '').replace(/^v/i, '').split('.').map(Number);
     const pb = String(b || '').replace(/^v/i, '').split('.').map(Number);
@@ -166,13 +166,13 @@
       bg.style.display = 'flex';
 
       const drawConnect = (errText) => {
-        bg.innerHTML = '<div class="v3-modal"><h3>내 병원 API 연결</h3>'
-          + '<p>설치 마법사 또는 관리자에게 받은 Apps Script 웹앱 주소(<code>/exec</code>)를 입력해 주세요.</p>'
+        bg.innerHTML = '<div class="v3-modal"><h3>내 병원 연결 또는 견본 체험</h3>'
+          + '<p>내 병원 Apps Script 주소(<code>/exec</code>)를 연결해 구글 로그인하거나, 아직 연결 전이라면 로그인 없이 <b>샘플의원 견본</b>으로 먼저 둘러볼 수 있어요.</p>'
           + '<input id="v3UrlInp" type="url" placeholder="https://script.google.com/macros/s/.../exec">'
           + '<div class="v3-err" id="v3ModalErr"></div>'
           + '<div class="row">'
           + '<button class="btn pri" id="v3UrlSave">연결하고 구글 로그인</button>'
-          + '<button class="btn" id="v3UseDemo">견본 체험 보기</button>'
+          + '<button class="btn" id="v3UseDemo">견본 미리보기 (로그인 불필요)</button>'
           + (opts && opts.cancellable ? '<button class="btn" id="v3Close">닫기</button>' : '')
           + '</div></div>';
         document.getElementById('v3UrlInp').value = getApiUrl();
@@ -201,26 +201,30 @@
         }
       };
 
-      const drawLogin = async (errText) => {
-        bg.innerHTML = '<div class="v3-modal"><h3>' + (isReauth ? '세션이 만료됐어요 — 다시 로그인' : '병원 경영 관리 구글 로그인') + '</h3>'
-          + '<p>' + (isReauth ? '작성하던 화면과 입력값은 유지돼요. 같은 계정으로 다시 로그인하면 요청을 이어서 처리해요.' : '허용된 원장·관리자·편집·보기 전용 구글 계정으로 로그인해 주세요.') + '</p>'
+      const drawLogin = async (errText, errCode) => {
+        const isDenied = errCode === 'FORBIDDEN';
+        bg.innerHTML = '<div class="v3-modal"><h3>' + (isReauth ? '세션이 만료됐어요 — 다시 로그인' : isDenied ? '접근 권한이 없는 계정이에요' : '병원 경영 관리 구글 로그인') + '</h3>'
+          + '<p>' + (isReauth ? '작성하던 화면과 입력값은 유지돼요. 같은 계정으로 다시 로그인하면 요청을 이어서 처리해요.' : isDenied ? '권한이 등록된 다른 구글 계정으로 로그인하거나, 원장님께 권한 추가를 요청해 주세요. 권한이 없어도 아래 버튼으로 <b>샘플의원 견본 화면</b>을 바로 미리 볼 수 있어요.' : '허용된 원장·관리자·편집·보기 전용 구글 계정으로 로그인해 주세요. 아직 권한 등록 전이라면 아래 견본 미리보기로 화면을 먼저 체험할 수 있어요.') + '</p>'
+          + (isDenied ? '<div style="margin:0 0 10px"><button class="btn pri" id="v3GoDemoHero" style="width:100%">샘플의원 견본 미리보기</button></div>' : '')
           + '<div class="v3-gis" id="v3GisBox">로그인 버튼 준비 중…</div>'
           + '<div class="v3-err" id="v3ModalErr"></div>'
           + '<div class="row">'
           + '<button class="btn sm" id="v3RetryCh">새로고침</button>'
           + '<button class="btn sm" id="v3ChgUrl">병원 주소 변경</button>'
-          + '<button class="btn sm" id="v3GoDemo">견본 미리보기</button>'
+          + (!isDenied ? '<button class="btn sm" id="v3GoDemo">견본 미리보기</button>' : '')
           + (opts && opts.cancellable ? '<button class="btn sm" id="v3Close2">닫기</button>' : '')
           + '</div></div>';
         document.getElementById('v3ModalErr').textContent = errText || '';
         document.getElementById('v3RetryCh').onclick = () => drawLogin();
         document.getElementById('v3ChgUrl').onclick = () => drawConnect();
-        document.getElementById('v3GoDemo').onclick = () => {
+        const goDemoFn = () => {
           DEMO_MODE = true; SESSION_TOKEN = ''; SESSION_USER = null;
           bg.style.display = 'none'; renderTopBar();
           resolve({ demo: true });
           if (typeof load === 'function') load();
         };
+        if (document.getElementById('v3GoDemo')) document.getElementById('v3GoDemo').onclick = goDemoFn;
+        if (document.getElementById('v3GoDemoHero')) document.getElementById('v3GoDemoHero').onclick = goDemoFn;
         if (document.getElementById('v3Close2')) {
           document.getElementById('v3Close2').onclick = () => { bg.style.display = 'none'; renderTopBar(); reject(new Error('로그인이 취소됐어요.')); };
         }
@@ -246,7 +250,7 @@
                 const loginRes = await postApi('authLogin', { idToken: resp.credential, challenge: challenge });
                 if (!loginRes.ok) {
                   // 실패 시 1회용 챌린지는 이미 소모되었으므로 새 챌린지·GIS 버튼 즉시 재발급
-                  drawLogin(loginRes.error || '로그인에 실패했어요. 다시 시도해 주세요.');
+                  drawLogin(loginRes.error || '로그인에 실패했어요. 다시 시도해 주세요.', loginRes.code);
                   return;
                 }
                 SESSION_TOKEN = loginRes.data.sessionToken;

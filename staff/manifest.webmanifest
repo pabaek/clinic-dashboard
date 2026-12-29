@@ -1,0 +1,10 @@
+{
+  "id": "/clinic-dashboard/staff/",
+  "name": "병원 직원 입력",
+  "short_name": "직원입력",
+  "start_url": "/clinic-dashboard/staff/",
+  "scope": "/clinic-dashboard/staff/",
+  "display": "standalone",
+  "background_color": "#f5f4f1",
+  "theme_color": "#257de0"
+}

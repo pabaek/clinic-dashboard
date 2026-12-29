@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>병원 경영 대시보드</title>
+<style>
+:root{--bg:#f5f4f1;--card:#fff;--line:#e6e3de;--tx:#191919;--sub:#666;--pri:#5b4fe0}
+@media(prefers-color-scheme:dark){:root{--bg:#121215;--card:#1b1b20;--line:#2e2e36;--tx:#f0f0f3;--sub:#9c9ca8;--pri:#8b80ff}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px}
+.box{max-width:520px;width:100%;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:28px 24px;box-shadow:0 8px 28px rgba(0,0,0,.06)}
+h1{font-size:22px;margin:0 0 6px}p{color:var(--sub);font-size:14px;line-height:1.6;margin:0 0 18px}
+.btns{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:16px}
+@media(max-width:480px){.btns{grid-template-columns:1fr}}
+a.cardbtn{display:block;text-decoration:none;color:var(--tx);border:1px solid var(--line);border-radius:12px;padding:16px 14px;background:var(--bg);transition:border-color .15s}
+a.cardbtn:hover{border-color:var(--pri)}
+a.cardbtn b{display:block;font-size:16px;margin-bottom:4px}
+a.cardbtn span{font-size:12.5px;color:var(--sub);line-height:1.45;display:block}
+a.cardbtn.pri{background:var(--pri);border-color:var(--pri);color:#fff}
+a.cardbtn.pri span{color:rgba(255,255,255,.85)}
+.foot{font-size:12px;color:var(--sub);border-top:1px solid var(--line);padding-top:14px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px}
+.foot a{color:var(--pri);text-decoration:none}
+</style>
+</head>
+<body>
+<div class="box">
+  <h1>병원 경영 대시보드</h1>
+  <p>원장 경영 관리와 직원 일일 입력을 하나의 웹앱으로 제공합니다. 병원을 연결하지 않은 상태에서는 지어낸 샘플의원 데이터로 바로 체험할 수 있습니다.</p>
+  <div class="btns">
+    <a class="cardbtn pri" href="./admin/">
+      <b>원장 경영 관리</b>
+      <span>매출 · 손익 · 원가 · 재무 · 인사 · 권한 관리 (구글 로그인 / 견본 체험)</span>
+    </a>
+    <a class="cardbtn" href="./staff/">
+      <b>직원 일일 입력</b>
+      <span>휴게 · 연장근무 · 화장품 판매 · 근무표 변경 (1회용 기기 등록 / 견본 체험)</span>
+    </a>
+  </div>
+  <div class="foot">
+    <span>v3.0.0 · 모든 실제 데이터는 각 병원의 Google Sheets에만 저장됩니다.</span>
+    <a href="./privacy.html">개인정보처리방침</a>
+  </div>
+</div>
+</body>
+</html>

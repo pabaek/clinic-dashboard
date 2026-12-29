@@ -1,0 +1,10 @@
+{
+  "id": "/clinic-dashboard/admin/",
+  "name": "병원 경영 관리",
+  "short_name": "경영관리",
+  "start_url": "/clinic-dashboard/admin/",
+  "scope": "/clinic-dashboard/admin/",
+  "display": "standalone",
+  "background_color": "#f5f4f1",
+  "theme_color": "#5b4fe0"
+}

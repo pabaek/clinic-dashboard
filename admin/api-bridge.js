@@ -8,7 +8,13 @@
   const APP_PREFIX = 'clinic-dashboard-admin:';
   const CLIENT_ID = '902136624346-dhppvosjoigdor3oambsim5sm97e0e59.apps.googleusercontent.com';
   const API_VER = '3.0.0';
-  const CUR_VER = 'v3.0.1';
+  const CUR_VER = 'v3.0.2';
+  const cmpVer = (a, b) => {
+    const pa = String(a || '').replace(/^v/i, '').split('.').map(Number);
+    const pb = String(b || '').replace(/^v/i, '').split('.').map(Number);
+    for (let i = 0; i < 3; i++) { const d = (pa[i] || 0) - (pb[i] || 0); if (d) return d; }
+    return 0;
+  };
   const API_RE = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
 
   let SESSION_TOKEN = '';
@@ -333,7 +339,7 @@
       navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(() => {});
     }
     fetch('../version.json?t=' + Date.now(), { cache: 'no-store' }).then(r => r.json()).then(v => {
-      if (v && v.ver && v.ver !== CUR_VER && typeof window.checkAppVer === 'function') {
+      if (v && v.ver && cmpVer(v.ver, CUR_VER) > 0 && typeof window.checkAppVer === 'function') {
         window.checkAppVer(v.ver, !!v.required);
         const go = document.getElementById('verGo');
         if (go) go.onclick = async () => {

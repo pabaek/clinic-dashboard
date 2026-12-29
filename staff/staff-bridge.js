@@ -6,7 +6,13 @@
 (function () {
   const APP_PREFIX = 'clinic-dashboard-staff:';
   const API_VER = '3.0.0';
-  const CUR_VER = 'v3.0.1';
+  const CUR_VER = 'v3.0.2';
+  const cmpVer = (a, b) => {
+    const pa = String(a || '').replace(/^v/i, '').split('.').map(Number);
+    const pb = String(b || '').replace(/^v/i, '').split('.').map(Number);
+    for (let i = 0; i < 3; i++) { const d = (pa[i] || 0) - (pb[i] || 0); if (d) return d; }
+    return 0;
+  };
   const API_RE = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
 
   let REG_PROMISE = null;
@@ -239,7 +245,7 @@
       navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(() => {});
     }
     fetch('../version.json?t=' + Date.now(), { cache: 'no-store' }).then(r => r.json()).then(v => {
-      if (v && v.ver && v.ver !== CUR_VER) {
+      if (v && v.ver && cmpVer(v.ver, CUR_VER) > 0) {
         const bar = document.getElementById('v3StaffBar');
         if (bar) {
           const btn = document.createElement('button');

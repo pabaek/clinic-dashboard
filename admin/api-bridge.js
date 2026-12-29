@@ -1,22 +1,22 @@
-/* 원장 경영 관리 v3.0.0 — GitHub Pages PWA ↔ Apps Script JSON API 브릿지
+/* 원장 경영 관리 v3.0.1 — GitHub Pages PWA ↔ Apps Script JSON API 브릿지
  * - 세션 토큰은 JS 메모리만 사용 (localStorage·쿠키·SW 캐시 저장 금지)
- * - #api=<url> 해시 연결 검증 및 즉시 주소창 제거
- * - GIS 1회용 챌린지 + SHA-256(apiUrl|challenge) nonce 바인딩 로그인
- * - SESSION_EXPIRED 시 화면·입력값 유지한 채 재로그인 후 실패 요청 자동 재전송
+ * - 모든 동적 텍스트는 escHtml()/textContent로만 주입 (XSS 방지)
+ * - GIS 1회용 챌린지 + SHA-256(apiUrl|challenge) nonce 바인딩 로그인 (실패 시 새 챌린지 재발급)
+ * - SESSION_EXPIRED 시 동일 병원·동일 계정으로 재로그인된 경우에만 실패 요청 자동 재전송
  */
 (function () {
   const APP_PREFIX = 'clinic-dashboard-admin:';
   const CLIENT_ID = '902136624346-dhppvosjoigdor3oambsim5sm97e0e59.apps.googleusercontent.com';
   const API_VER = '3.0.0';
-  const CUR_VER = 'v3.0.0';
+  const CUR_VER = 'v3.0.1';
   const API_RE = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
 
-  // 세션은 JS 메모리에만 보관
   let SESSION_TOKEN = '';
   let SESSION_USER = null;
   let DEMO_MODE = false;
   let REAUTH_PROMISE = null;
 
+  const escHtml = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const lsGet = k => { try { return localStorage.getItem(APP_PREFIX + k) || ''; } catch (e) { return ''; } };
   const lsSet = (k, v) => { try { if (v) localStorage.setItem(APP_PREFIX + k, v); else localStorage.removeItem(APP_PREFIX + k); } catch (e) {} };
 
@@ -39,6 +39,7 @@
     }
     lsSet('apiUrl', url);
     SESSION_TOKEN = '';
+    SESSION_USER = null;
     DEMO_MODE = false;
   }
   parseHashApi();
@@ -123,30 +124,36 @@
       document.body.insertBefore(bar, document.body.firstChild);
     }
     const url = getApiUrl();
+    bar.style.display = 'flex';
     if (DEMO_MODE) {
       bar.innerHTML = '<span><b>견본 체험 모드</b> · 샘플의원의 지어낸 데이터예요 (저장되지 않아요)</span>'
         + '<button id="v3BtnConnect">' + (url ? '내 병원 로그인' : '내 병원 연결') + '</button>'
         + '<a href="../staff/">직원 입력 보기</a>';
-      bar.style.display = 'flex';
-      document.getElementById('v3BtnConnect').onclick = () => openAuthModal({ mode: url ? 'login' : 'connect', cancellable: true });
+      document.getElementById('v3BtnConnect').onclick = () => openAuthModal({ mode: url ? 'login' : 'connect', cancellable: true }).catch(() => {});
     } else if (SESSION_USER) {
-      bar.innerHTML = '<span>실제 병원 연결됨 · <b>' + SESSION_USER.email + '</b> (' + SESSION_USER.roleLabel + ')</span>'
+      bar.innerHTML = '<span>실제 병원 연결됨 · <b>' + escHtml(SESSION_USER.email) + '</b> (' + escHtml(SESSION_USER.roleLabel) + ')</span>'
         + '<button id="v3BtnSwitch">병원 주소 변경</button>'
         + '<button id="v3BtnLogout">로그아웃</button>';
-      bar.style.display = 'flex';
-      document.getElementById('v3BtnSwitch').onclick = () => openAuthModal({ mode: 'connect', cancellable: true });
+      document.getElementById('v3BtnSwitch').onclick = () => openAuthModal({ mode: 'connect', cancellable: true }).catch(() => {});
       document.getElementById('v3BtnLogout').onclick = () => {
-        SESSION_TOKEN = ''; SESSION_USER = null;
-        openAuthModal({ mode: 'login', cancellable: true });
+        SESSION_TOKEN = ''; SESSION_USER = null; renderTopBar();
+        openAuthModal({ mode: 'login', cancellable: true }).catch(() => {});
       };
     } else {
-      bar.style.display = 'none';
+      // 미로그인 상태에서도 항상 로그인/변경/견본 버튼 노출
+      bar.innerHTML = '<span>실제 병원 연결됨 · 로그인 필요</span>'
+        + '<button id="v3BtnLoginNow">구글 로그인</button>'
+        + '<button id="v3BtnSwitch">병원 주소 변경</button>'
+        + '<button id="v3BtnDemoNow">견본 체험</button>';
+      document.getElementById('v3BtnLoginNow').onclick = () => openAuthModal({ mode: 'login', cancellable: true }).then(r => { if (r && !r.demo && typeof load === 'function') load(); }).catch(() => {});
+      document.getElementById('v3BtnSwitch').onclick = () => openAuthModal({ mode: 'connect', cancellable: true }).catch(() => {});
+      document.getElementById('v3BtnDemoNow').onclick = () => { DEMO_MODE = true; renderTopBar(); if (typeof load === 'function') load(); };
     }
   }
 
   function openAuthModal(opts) {
-    if (REAUTH_PROMISE && opts && opts.reauth) return REAUTH_PROMISE;
-    const p = new Promise(async (resolve, reject) => {
+    if (REAUTH_PROMISE) return REAUTH_PROMISE;
+    const p = new Promise((resolve, reject) => {
       const bg = ensureModalRoot();
       const mode = (opts && opts.mode) || (getApiUrl() ? 'login' : 'connect');
       const isReauth = !!(opts && opts.reauth);
@@ -155,13 +162,15 @@
       const drawConnect = (errText) => {
         bg.innerHTML = '<div class="v3-modal"><h3>내 병원 API 연결</h3>'
           + '<p>설치 마법사 또는 관리자에게 받은 Apps Script 웹앱 주소(<code>/exec</code>)를 입력해 주세요.</p>'
-          + '<input id="v3UrlInp" type="url" placeholder="https://script.google.com/macros/s/.../exec" value="' + getApiUrl().replace(/"/g, '&quot;') + '">'
-          + '<div class="v3-err" id="v3ModalErr">' + (errText || '') + '</div>'
+          + '<input id="v3UrlInp" type="url" placeholder="https://script.google.com/macros/s/.../exec">'
+          + '<div class="v3-err" id="v3ModalErr"></div>'
           + '<div class="row">'
           + '<button class="btn pri" id="v3UrlSave">연결하고 구글 로그인</button>'
           + '<button class="btn" id="v3UseDemo">견본 체험 보기</button>'
           + (opts && opts.cancellable ? '<button class="btn" id="v3Close">닫기</button>' : '')
           + '</div></div>';
+        document.getElementById('v3UrlInp').value = getApiUrl();
+        document.getElementById('v3ModalErr').textContent = errText || '';
         document.getElementById('v3UrlSave').onclick = () => {
           const v = String(document.getElementById('v3UrlInp').value || '').trim().replace(/\/+$/, '');
           if (!API_RE.test(v)) {
@@ -170,7 +179,9 @@
           }
           lsSet('apiUrl', v);
           SESSION_TOKEN = '';
+          SESSION_USER = null;
           DEMO_MODE = false;
+          renderTopBar();
           drawLogin();
         };
         document.getElementById('v3UseDemo').onclick = () => {
@@ -180,19 +191,23 @@
           if (typeof load === 'function') load();
         };
         if (document.getElementById('v3Close')) {
-          document.getElementById('v3Close').onclick = () => { bg.style.display = 'none'; reject(new Error('취소했어요.')); };
+          document.getElementById('v3Close').onclick = () => { bg.style.display = 'none'; renderTopBar(); reject(new Error('로그인이 취소됐어요.')); };
         }
       };
 
       const drawLogin = async (errText) => {
         bg.innerHTML = '<div class="v3-modal"><h3>' + (isReauth ? '세션이 만료됐어요 — 다시 로그인' : '병원 경영 관리 구글 로그인') + '</h3>'
-          + '<p>' + (isReauth ? '작성하던 화면과 입력값은 그대로 유지돼요. 다시 로그인하면 방금 요청을 이어서 처리해요.' : '허용된 원장·관리자·편집·보기 전용 구글 계정으로 로그인해 주세요.') + '</p>'
+          + '<p>' + (isReauth ? '작성하던 화면과 입력값은 유지돼요. 같은 계정으로 다시 로그인하면 요청을 이어서 처리해요.' : '허용된 원장·관리자·편집·보기 전용 구글 계정으로 로그인해 주세요.') + '</p>'
           + '<div class="v3-gis" id="v3GisBox">로그인 버튼 준비 중…</div>'
-          + '<div class="v3-err" id="v3ModalErr">' + (errText || '') + '</div>'
+          + '<div class="v3-err" id="v3ModalErr"></div>'
           + '<div class="row">'
+          + '<button class="btn sm" id="v3RetryCh">새로고침</button>'
           + '<button class="btn sm" id="v3ChgUrl">병원 주소 변경</button>'
           + '<button class="btn sm" id="v3GoDemo">견본 미리보기</button>'
+          + (opts && opts.cancellable ? '<button class="btn sm" id="v3Close2">닫기</button>' : '')
           + '</div></div>';
+        document.getElementById('v3ModalErr').textContent = errText || '';
+        document.getElementById('v3RetryCh').onclick = () => drawLogin();
         document.getElementById('v3ChgUrl').onclick = () => drawConnect();
         document.getElementById('v3GoDemo').onclick = () => {
           DEMO_MODE = true; SESSION_TOKEN = ''; SESSION_USER = null;
@@ -200,16 +215,21 @@
           resolve({ demo: true });
           if (typeof load === 'function') load();
         };
+        if (document.getElementById('v3Close2')) {
+          document.getElementById('v3Close2').onclick = () => { bg.style.display = 'none'; renderTopBar(); reject(new Error('로그인이 취소됐어요.')); };
+        }
         try {
           await loadGisScript();
+          const curUrl = getApiUrl();
           const chRes = await postApi('authChallenge', {});
           if (!chRes.ok || !chRes.data || !chRes.data.challenge) {
             throw new Error(chRes.error || '로그인 챌린지를 받지 못했어요.');
           }
           const challenge = chRes.data.challenge;
           const clientId = chRes.data.clientId || CLIENT_ID;
-          const nonce = await sha256Hex(getApiUrl() + '|' + challenge);
+          const nonce = await sha256Hex(curUrl + '|' + challenge);
           const box = document.getElementById('v3GisBox');
+          if (!box) return;
           box.innerHTML = '';
           window.google.accounts.id.initialize({
             client_id: clientId,
@@ -219,7 +239,8 @@
                 document.getElementById('v3ModalErr').textContent = '권한 확인 중…';
                 const loginRes = await postApi('authLogin', { idToken: resp.credential, challenge: challenge });
                 if (!loginRes.ok) {
-                  document.getElementById('v3ModalErr').textContent = loginRes.error || '로그인에 실패했어요.';
+                  // 실패 시 1회용 챌린지는 이미 소모되었으므로 새 챌린지·GIS 버튼 즉시 재발급
+                  drawLogin(loginRes.error || '로그인에 실패했어요. 다시 시도해 주세요.');
                   return;
                 }
                 SESSION_TOKEN = loginRes.data.sessionToken;
@@ -227,22 +248,22 @@
                 DEMO_MODE = false;
                 bg.style.display = 'none';
                 renderTopBar();
-                resolve(loginRes.data);
-                if (!isReauth && typeof load === 'function') load();
+                resolve(Object.assign({ apiUrl: curUrl }, loginRes.data));
               } catch (e) {
-                document.getElementById('v3ModalErr').textContent = e.message || String(e);
+                drawLogin(e.message || String(e));
               }
             }
           });
           window.google.accounts.id.renderButton(box, { theme: 'outline', size: 'large', text: 'signin_with', shape: 'rectangular', width: 280 });
         } catch (e) {
-          document.getElementById('v3ModalErr').textContent = e.message || String(e);
+          const errEl = document.getElementById('v3ModalErr');
+          if (errEl) errEl.textContent = e.message || String(e);
         }
       };
 
       if (mode === 'connect') drawConnect(); else drawLogin();
     }).finally(() => { REAUTH_PROMISE = null; });
-    if (opts && opts.reauth) REAUTH_PROMISE = p;
+    REAUTH_PROMISE = p;
     return p;
   }
 
@@ -252,22 +273,37 @@
       if (typeof demoFn === 'function') return demoFn(action, payload);
       throw new Error('견본 데이터를 불러오지 못했어요.');
     }
+    const origUrl = getApiUrl();
+    const origEmail = SESSION_USER ? SESSION_USER.email : '';
     if (!SESSION_TOKEN) {
-      const r = await openAuthModal({ mode: 'login', reauth: true });
+      const r = await openAuthModal({ mode: 'login', reauth: false, cancellable: true });
       if (r && r.demo) return invokeServer(action, payload);
+      if (origUrl && getApiUrl() !== origUrl) {
+        if (typeof load === 'function') load();
+        throw new Error('병원 주소가 바뀌어 이전 요청을 중단했어요. 화면을 확인한 뒤 다시 실행해 주세요.');
+      }
     }
-    let res = await postApi(action, payload);
+    const reqId = makeReqId();
+    let res = await postApi(action, payload, { requestId: reqId });
     if (!res.ok && res.code === 'SESSION_EXPIRED') {
       SESSION_TOKEN = '';
-      const r = await openAuthModal({ mode: 'login', reauth: true });
+      renderTopBar();
+      const r = await openAuthModal({ mode: 'login', reauth: true, cancellable: true });
       if (r && r.demo) return invokeServer(action, payload);
-      res = await postApi(action, payload);
+      // 재로그인 중 병원 주소나 계정이 바뀌었으면 기존 쓰기 요청 자동 재전송 금지
+      if ((origUrl && getApiUrl() !== origUrl) || (origEmail && r && r.email && r.email !== origEmail)) {
+        if (typeof load === 'function') load();
+        throw new Error('로그인 계정 또는 병원 주소가 바뀌어 이전 요청을 중단했어요. 화면을 확인한 뒤 다시 실행해 주세요.');
+      }
+      res = await postApi(action, payload, { requestId: reqId });
     }
-    if (!res.ok) throw new Error(res.error || '요청을 처리하지 못했어요 (' + (res.code || 'ERROR') + ')');
+    if (!res.ok) {
+      renderTopBar();
+      throw new Error(res.error || '요청을 처리하지 못했어요 (' + (res.code || 'ERROR') + ')');
+    }
     return res.data;
   }
 
-  // 기존 google.script.run 호환 Proxy (AdminPage · FinanceView · MarketView · CostView 100% 무수정 연동)
   window.google = window.google || {};
   window.google.script = {
     run: new Proxy({}, {
@@ -290,7 +326,6 @@
     })
   };
 
-  // PWA Service Worker 등록 + version.json 업데이트 확인 (자기 앱 캐시만 삭제)
   window.addEventListener('DOMContentLoaded', function () {
     ensureModalRoot();
     renderTopBar();

@@ -1,0 +1,22 @@
+{
+  "version": "v4.2.1",
+  "inputs": {
+    "../clinic-dashboard-share/src/theme.js": "be71ee00e81d02e2662f5cb9a1cb28da719f95ef8ce1770bfb9f57377abf8092",
+    "../clinic-dashboard-share/src/scrub.json": "8d8ef00814bfac1b0688019dcff12ed2862295f0db658eb2564fee3eb89fc3f3",
+    "../clinic-dashboard-share/src/demo-main.js": "fcb8b516149d8755ca9033a7095659d53c903088231d5426cc7d8cef4b9287c0",
+    "../clinic-dashboard-share/tests/setup.test.js": "e6c6118afe8b9cce15609c74d99322cbb2a0d15ba827d373256c29062813e5e3",
+    "../clinic-dashboard-share/tools/apply_theme.js": "35f11f2002faf6bbd2585d4f22bcf7fbb3daf5f4c3b9033b447d6659211a78e2",
+    "../clinic-admin-apps-script/AdminPage.html": "e2a5056698d57a305b726872bee8173d92920e2b387e771f3c33c04799c6826b",
+    "../clinic-admin-apps-script/CostView.html": "f82674712d492e0f9d7b3937c4514be53838d5b5e874f10d819ba9e5512ddb81",
+    "../clinic-admin-apps-script/FinanceView.html": "82ac04638007f44b13bab81d63835acd896e1027490fdb640d86b186d92dfe91",
+    "../clinic-admin-apps-script/MarketView.html": "304e4b8a40ae48feb719623aaea58ded3102a169f5b521acaf1e1c9197756576",
+    "../clinic-staff-apps-script/Index.html": "5f159a67ce7e8f1756f6fcd5436fc2242334b9d1dfb75e63eee747ae939163b0",
+    "../clinic-dashboard-share/tools/build_v3_frontend.js": "a3a28c42173bd2fa8775dd308dd993a7e312156b5b3d1dfef58d153a5bddfc7b",
+    "../clinic-dashboard-share/demo/books.json": "9f02e23ee148cfa53bcdb1ca46c02bf410b3102d9c2189cc33c1c51bf9152833"
+  },
+  "outputs": {
+    "index.html": "61927d02505a1b652a91e82b426d5297d52e438240012872634576c9a97eec1c",
+    "admin/index.html": "3f83299bfdaa333e6f57d77b51a706cf43b41ac193437a4266e9ef114173258b",
+    "staff/index.html": "c08bddf28125d18deb34ca2801b0d04feadea2977b6e579e724a0edebc516351"
+  }
+}

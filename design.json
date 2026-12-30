@@ -1,0 +1,42 @@
+{
+  "app": "clinic-dashboard",
+  "themeSource": {
+    "type": "inline-js",
+    "file": "../clinic-dashboard-share/src/theme.js",
+    "markerStart": "<!-- 테마 시작",
+    "markerEnd": "<!-- 테마 끝 -->"
+  },
+  "scanDirs": ["."],
+  "pages": [
+    "index.html",
+    "admin/index.html",
+    "staff/index.html"
+  ],
+  "excludePages": [
+    "privacy.html"
+  ],
+  "extraStyleScripts": [
+    "admin/api-bridge.js",
+    "staff/staff-bridge.js"
+  ],
+  "lockFile": "design.lock.json",
+  "inputs": [
+    "../clinic-dashboard-share/src/theme.js",
+    "../clinic-dashboard-share/src/scrub.json",
+    "../clinic-dashboard-share/src/demo-main.js",
+    "../clinic-dashboard-share/tests/setup.test.js",
+    "../clinic-dashboard-share/tools/apply_theme.js",
+    "../clinic-admin-apps-script/AdminPage.html",
+    "../clinic-admin-apps-script/CostView.html",
+    "../clinic-admin-apps-script/FinanceView.html",
+    "../clinic-admin-apps-script/MarketView.html",
+    "../clinic-staff-apps-script/Index.html",
+    "../clinic-dashboard-share/tools/build_v3_frontend.js",
+    "../clinic-dashboard-share/demo/books.json"
+  ],
+  "outputs": [
+    "index.html",
+    "admin/index.html",
+    "staff/index.html"
+  ]
+}

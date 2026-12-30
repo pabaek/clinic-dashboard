@@ -6,7 +6,7 @@
 (function () {
   const APP_PREFIX = 'clinic-dashboard-staff:';
   const API_VER = '3.0.0';
-  const CUR_VER = 'v4.2.0';
+  const CUR_VER = 'v4.2.1';
   const cmpVer = (a, b) => {
     const pa = String(a || '').replace(/^v/i, '').split('.').map(Number);
     const pb = String(b || '').replace(/^v/i, '').split('.').map(Number);
@@ -67,13 +67,13 @@
         .v3-sbar{background:#1f2937;color:#fff;font-size:13px;padding:8px 14px;display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap}
         .v3-sbar button,.v3-sbar a{background:rgba(255,255,255,.15);color:#fff;border:1px solid rgba(255,255,255,.28);border-radius:7px;padding:4px 10px;font-size:12px;cursor:pointer;text-decoration:none}
         .v3-sbg{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:9999;display:none;align-items:center;justify-content:center;padding:18px}
-        .v3-sbox{background:#fff;color:#191919;border-radius:14px;max-width:400px;width:100%;padding:22px;box-shadow:0 12px 36px rgba(0,0,0,.22)}
-        .v3-sbox h3{margin:0 0 8px;font-size:17px}.v3-sbox p{margin:0 0 12px;font-size:13px;color:#666;line-height:1.55}
-        .v3-sbox input{width:100%;padding:9px 10px;border:1px solid #ddd;border-radius:8px;font-size:14px;margin-bottom:10px;box-sizing:border-box}
+        .v3-sbox{background:var(--surface-1);color:var(--text-primary);border:1px solid var(--line);border-radius:var(--rad);max-width:400px;width:100%;padding:22px;box-shadow:0 12px 36px rgba(0,0,0,.22)}
+        .v3-sbox h3{margin:0 0 8px;font-size:17px}.v3-sbox p{margin:0 0 12px;font-size:13px;color:var(--text-secondary);line-height:1.55}
+        .v3-sbox input{width:100%;padding:9px 10px;border:1px solid var(--line);border-radius:8px;font-size:14px;margin-bottom:10px;box-sizing:border-box;background:var(--surface-1);color:var(--text-primary)}
         .v3-sbox .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
-        .v3-sbox button{padding:8px 14px;border-radius:8px;border:1px solid #ddd;background:#fff;cursor:pointer;font-size:13px}
-        .v3-sbox button.pri{background:#257de0;border-color:#257de0;color:#fff;font-weight:600}
-        .v3-serr{color:#c0392b;font-size:12.5px;min-height:16px;margin-bottom:6px}
+        .v3-sbox button{padding:8px 14px;border-radius:8px;border:1px solid var(--line);background:var(--surface-1);color:var(--text-primary);cursor:pointer;font-size:13px}
+        .v3-sbox button.pri{background:var(--series-1);border-color:var(--series-1);color:var(--on);font-weight:600}
+        .v3-serr{color:var(--crit);font-size:12.5px;min-height:16px;margin-bottom:6px}
       `;
       document.head.appendChild(st);
     }

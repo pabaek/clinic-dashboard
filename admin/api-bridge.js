@@ -8,7 +8,7 @@
   const APP_PREFIX = 'clinic-dashboard-admin:';
   const CLIENT_ID = '902136624346-dhppvosjoigdor3oambsim5sm97e0e59.apps.googleusercontent.com';
   const API_VER = '3.0.0';
-  const CUR_VER = 'v4.2.0';
+  const CUR_VER = 'v4.2.1';
   const cmpVer = (a, b) => {
     const pa = String(a || '').replace(/^v/i, '').split('.').map(Number);
     const pb = String(b || '').replace(/^v/i, '').split('.').map(Number);
@@ -126,11 +126,11 @@
       .v3-bar{background:#1f2937;color:#fff;font-size:13px;padding:8px 14px;display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap}
       .v3-bar button,.v3-bar a{background:rgba(255,255,255,.15);color:#fff;border:1px solid rgba(255,255,255,.28);border-radius:7px;padding:4px 10px;font-size:12px;cursor:pointer;text-decoration:none}
       .v3-modal-bg{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:9999;display:none;align-items:center;justify-content:center;padding:18px}
-      .v3-modal{background:var(--surface-1,#fff);color:var(--text-primary,#191919);border:1px solid var(--line,#e6e3de);border-radius:14px;max-width:430px;width:100%;padding:22px;box-shadow:0 12px 36px rgba(0,0,0,.22)}
-      .v3-modal h3{margin:0 0 8px;font-size:17px}.v3-modal p{margin:0 0 12px;font-size:13px;color:var(--text-secondary,#666);line-height:1.55}
-      .v3-modal input{width:100%;padding:8px 10px;border:1px solid var(--line,#ddd);border-radius:8px;font-size:13px;margin-bottom:10px;background:var(--surface-1,#fff);color:var(--text-primary,#191919)}
+      .v3-modal{background:var(--surface-1);color:var(--text-primary);border:1px solid var(--line);border-radius:var(--rad);max-width:430px;width:100%;padding:22px;box-shadow:0 12px 36px rgba(0,0,0,.22)}
+      .v3-modal h3{margin:0 0 8px;font-size:17px}.v3-modal p{margin:0 0 12px;font-size:13px;color:var(--text-secondary);line-height:1.55}
+      .v3-modal input{width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:8px;font-size:13px;margin-bottom:10px;background:var(--surface-1);color:var(--text-primary)}
       .v3-modal .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px}
-      .v3-err{color:#c0392b;font-size:12.5px;margin:8px 0 0;min-height:16px}
+      .v3-err{color:var(--crit);font-size:12.5px;margin:8px 0 0;min-height:16px}
       .v3-gis{margin:12px 0;min-height:44px;display:flex;justify-content:center}
     `;
     document.head.appendChild(st);
